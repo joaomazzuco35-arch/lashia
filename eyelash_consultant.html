@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consultor de Extensão de Cílios IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f7f3f6; }
+        .card { background: white; border: 1px solid #e2e8f0; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .btn-primary { background-color: #7b2c7b; color: white; transition: transform 0.1s; }
+        .btn-primary:hover { background-color: #631e63; transform: translateY(-1px); }
+        .btn-pay { background-color: #4CAF50; color: white; transition: transform 0.1s; }
+        .btn-pay:hover { background-color: #388E3C; transform: translateY(-1px); }
+        .spinner { border-top-color: #7b2c7b; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-lg mx-auto">
+        <div class="card p-6 md:p-8 rounded-xl">
+            <h1 class="text-3xl font-bold text-center text-gray-800 mb-2">Seu Consultor de Cílios IA</h1>
+            <p class="text-center text-gray-500 mb-6">Descubra o estilo de extensão perfeito para você.</p>
+
+            <!-- Loading Indicator & Status Messages -->
+            <div id="status-message" class="hidden p-3 mb-4 rounded-lg text-sm font-medium transition-all duration-300" role="alert"></div>
+
+            <!-- Etapa 1: Upload de Imagem -->
+            <div id="step-upload">
+                <label for="image-upload" class="block text-sm font-medium text-gray-700 mb-3">
+                    1. Escolha sua foto (Rosto ou Olho)
+                </label>
+                <input type="file" id="image-upload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100" />
+                <button id="analyze-button" disabled class="w-full mt-4 py-3 rounded-xl font-semibold btn-primary opacity-50 cursor-not-allowed">
+                    Analisar e Recomendar Estilo
+                </button>
+            </div>
+
+            <!-- Etapa 2: Análise e Pagamento -->
+            <div id="step-payment" class="hidden mt-8 border-t pt-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">2. Análise Concluída!</h2>
+                
+                <div id="analysis-summary" class="bg-indigo-50 p-4 rounded-lg mb-4">
+                    <p class="text-lg font-bold text-indigo-800 mb-2">Recomendação:</p>
+                    <p id="recommended-style" class="text-xl font-extrabold text-indigo-900"></p>
+                    <p class="text-sm text-indigo-700 mt-2">Justificativa:</p>
+                    <p id="justification" class="text-sm text-indigo-700 italic"></p>
+                </div>
+
+                <div class="bg-yellow-50 p-4 rounded-lg text-center border-2 border-yellow-200">
+                    <p class="text-lg font-bold text-yellow-800 mb-2">Visualização do Efeito</p>
+                    <p class="text-gray-700 mb-4">Para visualizar como o estilo <span class="font-bold text-indigo-700" id="style-name-pay"></span> ficará em você, é necessário desbloquear a edição da imagem.</p>
+                    <p class="text-2xl font-bold text-red-600 mb-4">Valor: R$ 2,99</p>
+                    <button id="pay-button" class="py-3 px-8 rounded-xl font-semibold btn-pay">
+                        Pagar R$ 2,99 e Ver Resultado
+                    </button>
+                </div>
+            </div>
+
+            <!-- Etapa 3: Resultado Final e Opção de Alteração -->
+            <div id="step-result" class="hidden mt-8 border-t pt-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 text-center">3. Seu Resultado Exclusivo!</h2>
+                <p class="text-center text-gray-600 mb-4">Seu estilo recomendado, <span class="font-bold text-indigo-700" id="style-name-result"></span>, aplicado à sua foto:</p>
+                
+                <div class="w-full border-4 border-pink-300 rounded-xl overflow-hidden shadow-lg mb-6">
+                    <img id="result-image" src="https://placehold.co/500x300/e0c4e0/white?text=Aguardando+Resultado" alt="Imagem editada com a extensão de cílios recomendada" class="w-full h-auto object-cover"/>
+                </div>
+                
+                <!-- Nova Seção: Experimentar Outros Estilos -->
+                <div class="bg-purple-50 p-4 rounded-xl border border-purple-200">
+                    <h3 class="text-lg font-bold text-purple-800 mb-3">Experimentar Outro Estilo</h3>
+                    <p class="text-sm text-gray-700 mb-3">Selecione um estilo diferente para ver como ele ficaria na sua foto (o valor já foi pago!):</p>
+                    
+                    <label for="style-selector" class="sr-only">Escolha outro estilo</label>
+                    <select id="style-selector" class="w-full p-3 mb-4 border border-purple-300 rounded-lg text-gray-700 bg-white shadow-sm focus:ring-purple-500 focus:border-purple-500"></select>
+
+                    <button id="re-edit-button" class="w-full py-3 rounded-xl font-semibold btn-primary">
+                        Gerar Novo Efeito
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="module">
+        // Definição das variáveis globais para a API
+        const API_KEY = "TEST-6560989157420836-111500-70d9e115a9139a7fa2200ef24602b0cb-2992374106"; // Será preenchido pelo Canvas em runtime
+        const MODEL_FLASH = "gemini-2.5-flash-preview-09-2025";
+        const MODEL_IMAGE = "gemini-2.5-flash-image-preview";
+
+        // Elementos do DOM
+        const statusMessage = document.getElementById('status-message');
+        const imageUpload = document.getElementById('image-upload');
+        const analyzeButton = document.getElementById('analyze-button');
+        const payButton = document.getElementById('pay-button');
+        
+        const stepUpload = document.getElementById('step-upload');
+        const stepPayment = document.getElementById('step-payment');
+        const stepResult = document.getElementById('step-result');
+        
+        const recommendedStyleEl = document.getElementById('recommended-style');
+        const justificationEl = document.getElementById('justification');
+        const styleNamePayEl = document.getElementById('style-name-pay');
+        const styleNameResultEl = document.getElementById('style-name-result');
+        const resultImageEl = document.getElementById('result-image');
+
+        const styleSelector = document.getElementById('style-selector');
+        const reEditButton = document.getElementById('re-edit-button');
+        
+        let uploadedBase64Image = null;
+        let recommendedStyle = null;
+        let editedImageBase64 = null;
+
+        // Lista de Estilos (para o prompt da IA)
+        const eyelashStyles = [
+            "1. Fio a Fio Clássico: Uma única extensão é aplicada em cada cílio natural, resultando em um visual mais sutil e elegante.",
+            "2. Volume Russo: Grupos de dois a quatro selecionados (ou mais) de extensão são aplicados em cada cílio natural, criando um efeito mais dramático e cheio.",
+            "3. Volume Brasileiro: Utiliza leques em formato de \"Y\" com dois fios para criar um efeito de volume trançado, com um visual mais delicado e alongado.",
+            "4. Volume Híbrido: Uma combinação das técnicas fio a fio e Volume Russo para alcançar um equilíbrio entre naturalidade e volume.",
+            "5. Volume Egípcio: Semelhante ao Volume Brasileiro, mas usa leques em \"W\" (três fios), proporcionando mais volume e um visual preenchido.",
+            "6. Mega Volume: Aplicação de 10 a 15 extensões ultrafinas em cada cílio natural, resultando no efeito mais denso e impactante.",
+            "7. Efeito Delineado: Cria a aparência de um delineado de gatinho, focando fios mais longos no canto externo do olho.",
+            "8. Estilo Kim Kardashian: Mistura diferentes técnicas, incluindo volume e fio a fio, para um visual glamouroso.",
+            "9. Volume Colorido: Adicionais divertidos de diferentes núcleos para um toque vibrante e divertido."
+        ].join('\n');
+
+        // --- Funções de Utilidade ---
+
+        /** Exibe mensagens de status (sucesso, erro, carregamento) */
+        function showStatus(message, type = 'info') {
+            const classes = {
+                info: 'bg-blue-100 text-blue-800 border border-blue-200',
+                error: 'bg-red-100 text-red-800 border border-red-200',
+                success: 'bg-green-100 text-green-800 border border-green-200',
+                loading: 'bg-yellow-100 text-yellow-800 border border-yellow-200 flex items-center',
+            };
+            statusMessage.className = classes[type] + ' p-3 mb-4 rounded-xl text-sm font-medium transition-all duration-300';
+            statusMessage.innerHTML = type === 'loading' 
+                ? `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>${message}`
+                : message;
+            statusMessage.classList.remove('hidden');
+        }
+
+        /** Converte um arquivo File/Blob para Base64 */
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]); // Pega apenas a parte Base64
+                reader.onerror = error => reject(error);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        /** Implementação de Retry com Backoff Exponencial para chamadas de API */
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        // Tenta novamente em caso de erro 429 ou 5xx
+                        if (response.status === 429 || response.status >= 500) {
+                            throw new Error(`HTTP Error: ${response.status}`);
+                        }
+                        // Para outros erros, lança imediatamente
+                        const errorBody = await response.json();
+                        throw new Error(`API Error: ${response.status} - ${errorBody.error?.message || 'Unknown error'}`);
+                    }
+                    return response;
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed.`, error);
+                    if (i === maxRetries - 1) throw error;
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        // --- Funções Principais da Aplicação ---
+
+        /** Etapa 1: Analisa a imagem e recomenda o estilo de cílios usando Gemini Flash (multimodal) */
+        async function analyzeImage() {
+            if (!uploadedBase64Image) {
+                showStatus("Por favor, selecione uma imagem para análise.", 'error');
+                return;
+            }
+
+            analyzeButton.disabled = true;
+            analyzeButton.classList.add('opacity-50', 'cursor-not-allowed');
+            showStatus("Analisando sua imagem e determinando o estilo ideal...", 'loading');
+
+            const systemPrompt = "Você é um especialista em extensão de cílios. Analise a imagem anexada (formato do olho, estrutura facial, etc.) e recomende o melhor estilo de extensão de cílios da lista fornecida. Forneça a resposta em formato JSON.";
+            
+            const userQuery = `Analise a imagem e, com base nos ${eyelashStyles.split('\n').length} tipos de extensões de cílios listados abaixo, escolha o que mais harmoniza com o formato de olho/rosto na imagem.
+
+            ${eyelashStyles}
+
+            Retorne a recomendação e a justificativa no seguinte formato JSON. O campo 'recommendation' deve conter o nome exato do estilo escolhido.`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: userQuery },
+                        {
+                            inlineData: {
+                                mimeType: imageUpload.files[0].type,
+                                data: uploadedBase64Image
+                            }
+                        }
+                    ]
+                }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "recommendation": { "type": "STRING", "description": "O nome exato do estilo recomendado." },
+                            "justification": { "type": "STRING", "description": "Uma breve explicação do porquê este estilo foi escolhido." }
+                        },
+                        propertyOrdering: ["recommendation", "justification"]
+                    }
+                }
+            };
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_FLASH}:generateContent?key=${API_KEY}`;
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (!jsonText) throw new Error("A IA não retornou uma análise válida.");
+
+                const analysis = JSON.parse(jsonText);
+                recommendedStyle = analysis.recommendation.trim();
+                const justification = analysis.justification.trim();
+
+                // Atualizar UI com a recomendação
+                recommendedStyleEl.textContent = recommendedStyle;
+                justificationEl.textContent = justification;
+                styleNamePayEl.textContent = recommendedStyle;
+
+                // Transição para a etapa de pagamento
+                stepUpload.classList.add('hidden');
+                stepPayment.classList.remove('hidden');
+                showStatus("Análise concluída! R$ 2,99 para ver o resultado.", 'success');
+                
+            } catch (error) {
+                console.error("Erro na análise da imagem:", error);
+                showStatus(`Erro: Falha ao obter a recomendação da IA. Detalhes: ${error.message}`, 'error');
+                analyzeButton.disabled = false;
+                analyzeButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        /**
+         * Etapa 3 Core: Edita a imagem com o estilo fornecido usando Gemini Image (image-to-image).
+         * @param {string} styleToUse - O nome do estilo de cílios a ser aplicado.
+         * @param {string} callingContext - 'payment' ou 're-edit' para controle de estado dos botões.
+         */
+        async function generateImage(styleToUse, callingContext = 'payment') {
+            if (!uploadedBase64Image || !styleToUse) {
+                showStatus("Erro interno: A imagem ou o estilo não foram definidos.", 'error');
+                return;
+            }
+            
+            // Set loading state and disable relevant button
+            const loadingMessage = callingContext === 'payment' 
+                ? `Pagamento efetuado! Gerando o resultado com o estilo "${styleToUse}"...`
+                : `Gerando novo resultado com o estilo "${styleToUse}"...`;
+            
+            showStatus(loadingMessage, 'loading');
+
+            if (callingContext === 'payment') {
+                payButton.disabled = true;
+                payButton.classList.add('opacity-50', 'cursor-not-allowed');
+            } else if (callingContext === 're-edit') {
+                reEditButton.disabled = true;
+                reEditButton.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            
+            // Requisita a geração/edição de imagem
+            const prompt = `Edite a imagem anexada do rosto/olho para aplicar de forma realista a extensão de cílios do tipo: ${styleToUse}. O resultado deve ser uma imagem de alta qualidade e profissional, mostrando o efeito final dos cílios.`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        {
+                            inlineData: {
+                                mimeType: imageUpload.files[0].type,
+                                data: uploadedBase64Image
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    responseModalities: ['IMAGE']
+                }
+            };
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_IMAGE}:generateContent?key=${API_KEY}`;
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const base64Data = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+                if (!base64Data) {
+                    throw new Error("A IA de edição não retornou a imagem editada.");
+                }
+
+                editedImageBase64 = `data:image/png;base64,${base64Data}`;
+
+                // Transição/Atualização para a etapa de resultado
+                resultImageEl.src = editedImageBase64;
+                styleNameResultEl.textContent = styleToUse;
+                
+                if (callingContext === 'payment') {
+                    stepPayment.classList.add('hidden');
+                    stepResult.classList.remove('hidden');
+                }
+                
+                showStatus(`Resultado gerado com sucesso! Veja o seu novo visual com o estilo ${styleToUse}.`, 'success');
+                
+            } catch (error) {
+                console.error("Erro na edição da imagem:", error);
+                showStatus(`Erro: Falha ao editar a imagem. Detalhes: ${error.message}`, 'error');
+            } finally {
+                 // Re-enable buttons based on context
+                if (callingContext === 'payment') {
+                    payButton.disabled = false;
+                    payButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else if (callingContext === 're-edit') {
+                    reEditButton.disabled = false;
+                    reEditButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+        }
+
+
+        /** Simula a Etapa de Pagamento */
+        async function simulatePayment() {
+            if (!recommendedStyle) return;
+
+            payButton.disabled = true;
+            payButton.classList.add('opacity-50', 'cursor-not-allowed');
+            showStatus("Processando pagamento simulado de R$ 2,99...", 'loading');
+
+            // Simulação de delay de pagamento
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            // Inicia a edição da imagem com o estilo recomendado
+            await generateImage(recommendedStyle, 'payment');
+        }
+        
+        /** Lida com a re-edição da imagem com um novo estilo selecionado. */
+        async function reEditImage() {
+            const selectedStyle = styleSelector.value;
+            if (!selectedStyle) {
+                showStatus("Selecione um estilo para aplicar.", 'info');
+                return;
+            }
+
+            // Inicia a edição da imagem com o estilo selecionado
+            await generateImage(selectedStyle, 're-edit');
+        }
+
+
+        // --- Event Listeners ---
+
+        imageUpload.addEventListener('change', async (event) => {
+            if (event.target.files.length > 0) {
+                try {
+                    uploadedBase64Image = await fileToBase64(event.target.files[0]);
+                    analyzeButton.disabled = false;
+                    analyzeButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                    showStatus("Imagem pronta para análise. Clique no botão abaixo.", 'info');
+                    // Reset steps if new image is uploaded
+                    stepPayment.classList.add('hidden');
+                    stepResult.classList.add('hidden');
+                    stepUpload.classList.remove('hidden');
+                } catch (e) {
+                    console.error("Erro ao carregar imagem:", e);
+                    showStatus("Erro ao carregar a imagem. Tente novamente.", 'error');
+                    analyzeButton.disabled = true;
+                    analyzeButton.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            } else {
+                analyzeButton.disabled = true;
+                analyzeButton.classList.add('opacity-50', 'cursor-not-allowed');
+                uploadedBase64Image = null;
+                statusMessage.classList.add('hidden');
+            }
+        });
+
+        analyzeButton.addEventListener('click', analyzeImage);
+        payButton.addEventListener('click', simulatePayment);
+        reEditButton.addEventListener('click', reEditImage);
+
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            showStatus("Selecione sua foto para iniciar a consultoria de cílios.", 'info');
+            
+            // Populate the style selector
+            styleSelector.innerHTML = eyelashStyles.split('\n').map(line => {
+                // Extracts the style name (e.g., "Fio a Fio Clássico") from the line
+                const styleName = line.split(': ')[0].split('. ')[1]?.trim(); 
+                if (styleName) {
+                    return `<option value="${styleName}">${styleName}</option>`;
+                }
+                return '';
+            }).join('');
+        });
+
+    </script>
+</body>
+</html>
